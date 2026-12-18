@@ -1,40 +1,55 @@
-import Festival from "../models/Festival.js";
 import Event from "../models/Event.js";
+import Festival from "../models/Festival.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
+import { processClosings } from "../services/closingService.js";
+import { badRequest } from "../utils/httpError.js";
+import { festivalWindow } from "../utils/time.js";
+import { runExclusive } from "../utils/transaction.js";
 
+const festivalView = (f) => f && { title: f.title, firstDate: f.firstDate, clock: f.clock, datesLocked: f.datesLocked };
+
+/** GET /api/festival — public. */
 export const getFestival = asyncHandler(async (_req, res) => {
-  const festival = await Festival.findOne();
-  res.json({ festival });
+  res.json({ festival: festivalView(await Festival.findOne()) });
 });
+
+/**
+ * PUT /api/festival — admin sets the title and first date. The clock is set only
+ * when the festival is first created; afterwards it moves only via advanceClock,
+ * so every crossed closing time is always processed.
+ */
 export const configureFestival = asyncHandler(async (req, res) => {
   const { title, firstDate, clock } = req.body;
-  if (!title?.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(firstDate || "") || !clock)
-    return res.status(400).json({ message: "Festival title, first date and initial clock are required." });
-  const parsed = new Date(clock);
-  if (Number.isNaN(parsed.getTime())) return res.status(400).json({ message: "Invalid festival clock." });
-  const dayBeforeMidnight = new Date(`${firstDate}T00:00:00+05:00`);
-  if (!(parsed < dayBeforeMidnight)) return res.status(400).json({ message: "The initial clock must be before the first festival date." });
+  if (!title?.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(firstDate || "")) throw badRequest("Festival title and first date are required.");
+  const { start, end } = festivalWindow(firstDate);
   const existing = await Festival.findOne();
-  if (existing?.datesLocked && existing.firstDate !== firstDate)
-    return res.status(400).json({ message: "Festival dates are locked after the first event publication." });
-  if (existing && parsed < existing.clock) return res.status(400).json({ message: "Festival clock can only move forward. Use Advance Clock to update it." });
-  const events = await Event.find();
-  for (const e of events) {
-    const first = new Date(`${firstDate}T00:00:00+05:00`);
-    const last = new Date(first.getTime() + 3 * 86400000);
-    if (e.opensAt < first || e.closesAt >= last) return res.status(400).json({ message: `Changing dates would invalidate event ${e.code}.` });
+
+  if (!existing) {
+    const initial = new Date(clock);
+    if (Number.isNaN(initial.getTime())) throw badRequest("Provide a valid initial festival clock.");
+    if (initial >= start) throw badRequest("The initial clock must be before the first festival date.");
+    const festival = await Festival.create({ title: title.trim(), firstDate, clock: initial });
+    return res.status(201).json({ festival: festivalView(festival) });
   }
-  const festival = existing
-    ? await Festival.findByIdAndUpdate(existing._id, { title: title.trim(), firstDate, clock: parsed }, { new: true, runValidators: true })
-    : await Festival.create({ title: title.trim(), firstDate, clock: parsed });
-  res.json({ festival });
+
+  if (existing.datesLocked && existing.firstDate !== firstDate) throw badRequest("Festival dates are locked after the first event publication.");
+  const outside = await Event.findOne({ $or: [{ opensAt: { $lt: start } }, { closesAt: { $gte: end } }] });
+  if (outside) throw badRequest(`Changing dates would invalidate event ${outside.code}.`);
+
+  existing.title = title.trim();
+  existing.firstDate = firstDate;
+  await existing.save();
+  res.json({ festival: festivalView(existing) });
 });
+
+/** PATCH /api/festival/clock — admin advances the clock; crossed closings take effect. */
 export const advanceClock = asyncHandler(async (req, res) => {
-  const festival = await Festival.findOne();
-  if (!festival) return res.status(400).json({ message: "Configure the festival first." });
   const next = new Date(req.body.clock);
-  if (Number.isNaN(next.getTime()) || next <= festival.clock) return res.status(400).json({ message: "Clock must advance to a later date and time." });
-  festival.clock = next;
-  await festival.save();
-  res.json({ festival });
+  const result = await runExclusive(async ({ festival }) => {
+    if (Number.isNaN(next.getTime()) || next <= festival.clock) throw badRequest("The clock must advance to a later date and time.");
+    const closed = await processClosings(festival.clock, next);
+    await Festival.updateOne({ _id: festival._id }, { clock: next });
+    return { festival: festivalView({ ...festival.toObject(), clock: next }), closedEvents: closed };
+  });
+  res.json(result);
 });

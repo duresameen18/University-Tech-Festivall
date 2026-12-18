@@ -1,10 +1,12 @@
 import { Router } from "express";
-import { protect, allow } from "../middleware/auth.js";
-import { listUsers, createUser, updateProfile, userCounts } from "../controllers/userController.js";
-const router=Router();
+import { createUser, listUsers, updateProfile, userCounts } from "../controllers/userController.js";
+import { allow, protect } from "../middleware/auth.js";
+import { ROLES } from "../config/constants.js";
+
+const router = Router();
 router.use(protect);
-router.get("/",allow("Admin"),listUsers);
-router.post("/",allow("Admin"),createUser);
-router.get("/counts",allow("Admin"),userCounts);
-router.put("/profile",allow("Participant"),updateProfile);
+router.get("/", allow(ROLES.ADMIN), listUsers);
+router.post("/", allow(ROLES.ADMIN), createUser);
+router.get("/counts", allow(ROLES.ADMIN), userCounts);
+router.put("/profile", allow(ROLES.PARTICIPANT), updateProfile);
 export default router;

@@ -1,32 +1,48 @@
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
+import { ROLES } from "../config/constants.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
-const safe = u => ({ id:u._id, name:u.name, email:u.email, university:u.university, division:u.division, role:u.role });
-export const listUsers = asyncHandler(async (req,res) => {
-  const q = req.query.q?.trim();
+import { badRequest, conflict } from "../utils/httpError.js";
+import { userView } from "../views/userView.js";
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** GET /api/users?q=&role= — admin search. */
+export const listUsers = asyncHandler(async (req, res) => {
   const filter = {};
   if (req.query.role) filter.role = req.query.role;
-  if (q) filter.$or = [{ name: { $regex:q, $options:"i" } }, { email: { $regex:q, $options:"i" } }];
-  const users = await User.find(filter).sort({ name:1 });
-  res.json({ users:users.map(safe) });
+  const q = req.query.q?.trim();
+  if (q) filter.$or = [{ name: new RegExp(escapeRegex(q), "i") }, { email: new RegExp(escapeRegex(q), "i") }];
+  const users = await User.find(filter).sort({ name: 1 });
+  res.json({ users: users.map(userView) });
 });
-export const createUser = asyncHandler(async (req,res) => {
-  const { name,email,password,role,university="",division="A" } = req.body;
-  if (!name?.trim() || !email?.trim() || !password || !["Organizer","Judge"].includes(role))
-    return res.status(400).json({ message:"Provide name, email, password and Organizer or Judge role." });
-  if (password.length < 8) return res.status(400).json({ message:"Password must contain at least 8 characters." });
-  const normalized=email.trim().toLowerCase();
-  if (await User.findOne({email:normalized})) return res.status(409).json({message:"Email is already used by another role."});
-  const user=await User.create({name:name.trim(),email:normalized,passwordHash:await bcrypt.hash(password,12),role,university,division});
-  res.status(201).json({user:safe(user)});
+
+/** POST /api/users — admin creates organizer or judge accounts. */
+export const createUser = asyncHandler(async (req, res) => {
+  const { name, email, password, role } = req.body;
+  if (!name?.trim() || !email?.trim() || !password || ![ROLES.ORGANIZER, ROLES.JUDGE].includes(role)) {
+    throw badRequest("Provide name, email, password and the Organizer or Judge role.");
+  }
+  if (password.length < 8) throw badRequest("Password must contain at least 8 characters.");
+  const normalized = email.trim().toLowerCase();
+  if (await User.exists({ email: normalized })) throw conflict("This email is already in use.");
+
+  const user = await User.create({ name: name.trim(), email: normalized, passwordHash: await bcrypt.hash(password, 12), role });
+  res.status(201).json({ user: userView(user) });
 });
-export const updateProfile = asyncHandler(async (req,res) => {
-  const {name,university}=req.body;
-  if (!name?.trim() || !university?.trim()) return res.status(400).json({message:"Name and university are required."});
-  req.user.name=name.trim(); req.user.university=university.trim(); await req.user.save();
-  res.json({user:safe(req.user)});
+
+/** GET /api/users/counts — accounts per role. */
+export const userCounts = asyncHandler(async (_req, res) => {
+  const rows = await User.aggregate([{ $group: { _id: "$role", count: { $sum: 1 } } }]);
+  res.json({ counts: Object.fromEntries(rows.map((row) => [row._id, row.count])) });
 });
-export const userCounts = asyncHandler(async (_req,res) => {
-  const counts=await User.aggregate([{ $group:{_id:"$role",count:{$sum:1}} }]);
-  res.json({counts:Object.fromEntries(counts.map(x=>[x._id,x.count]))});
+
+/** PUT /api/users/profile — participants edit their name and university. */
+export const updateProfile = asyncHandler(async (req, res) => {
+  const { name, university } = req.body;
+  if (!name?.trim() || !university?.trim()) throw badRequest("Name and university are required.");
+  req.user.name = name.trim();
+  req.user.university = university.trim();
+  await req.user.save();
+  res.json({ user: userView(req.user) });
 });

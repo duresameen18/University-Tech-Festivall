@@ -1,0 +1,5 @@
+# Never upload local secrets, tests or dependencies (Vercel installs them).
+.env
+.env.*
+node_modules
+tests

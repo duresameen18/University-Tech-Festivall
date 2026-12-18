@@ -1,176 +1,310 @@
- # University Technology Festival
+# University Technology Festival
 
-A full-stack University Technology Festival management platform built
-with the **MERN stack**. The application supports festival
-administration, event publishing and management, participant
-registration, and role-based dashboards.
+Full-stack festival registration platform for **CSC336 Web Technologies — Task 2 (P11)**.
+Participants enter workshops individually and competitions as teams, join waiting lists,
+manage invitations and receive notices. Organizers inspect their own events and administrators
+run the festival clock.
 
-## Live Application
+Built with the **MERN stack** and an **MVC** architecture.
 
--   **Frontend:** https://university-tech-festivall-aiwm.vercel.app/
--   **Backend API:** https://university-tech-festivall.vercel.app/
--   **API health check:**
-    https://university-tech-festivall.vercel.app/api/health
+| | |
+|---|---|
+| **Live app** | https://techfest-p11.vercel.app |
+| **API** | https://techfest-p11-api.vercel.app/api/health |
+| **Repository** | https://github.com/duresameen18/University-Tech-Festivall (branch `main`) |
 
-> The frontend and backend are deployed as separate Vercel projects. The
-> frontend is the link to share with users. The backend URL is provided
-> for API testing.
+---
 
-## Source Code
+## Contents
 
--   **GitHub repository:**
-    https://github.com/duresameen18/University-Tech-Festivall
--   **Branch:** `main`
+1. [Features by role](#features-by-role)
+2. [Technology stack](#technology-stack)
+3. [Architecture](#architecture)
+4. [Folder structure](#folder-structure)
+5. [Business rules and where they live](#business-rules-and-where-they-live)
+6. [API reference](#api-reference)
+7. [Getting started](#getting-started)
+8. [Testing](#testing)
+9. [Deployment](#deployment)
+10. [Security](#security)
 
-## Features
+---
 
--   Role-based access for administrators, organizers, judges, and
-    participants.
--   User registration and sign-in.
--   Festival configuration, including festival title, first date, and
-    festival clock.
--   Event creation, publishing, and management.
--   Event browsing and event details.
--   Participant event registration and dashboard.
--   User and account management.
--   Festival event states: Upcoming, Open, and Closed.
+## Features by role
 
-## Technology Stack
+**Participant**
+- Browse events with **vacancies, queue size and personal status** for each event.
+- Request a workshop place, or join its waiting list when it is full.
+- Form a named competition team, invite registered participants by email, transfer captaincy and leave a team.
+- Captains enter the whole team (2–4 accepted members) in one submission.
+- Dashboard with **confirmations, remaining allowance (max 4)** and full entry history (entry ID, original roster, captain, submission and confirmation times, status).
+- Invitations page with **received** and **sent** invitations, each showing its outcome (accepted, declined, revoked, expired).
+- Notifications with persistent read/unread state and an unread badge in the navigation bar.
 
-  Layer            Technologies
-  ---------------- -------------------------
-  Frontend         React, Vite, Axios
-  Backend          Node.js, Express.js
-  Database         MongoDB Atlas, Mongoose
-  Authentication   JSON Web Tokens (JWT)
-  Deployment       Vercel
+**Organizer**
+- Create, edit, publish and unpublish events (Task 1 rules kept).
+- **Inspection view** for each owned event: capacity, occupancy, vacancies, queue size, ordered claims, rosters, entry statuses and the members blocking each claim.
+- Withdraw an entry from an owned event (a reason is required).
 
-## Test Accounts
+**Administrator**
+- Configure the festival and **advance the festival clock**. Every closing time the advance crosses takes effect.
+- Create organizer and judge accounts, search users and view totals.
 
-Use these accounts to test the application. Replace each password
-placeholder with the **actual password** for the corresponding account
-before sharing this README with your instructor.
+Every view has its own URL, so direct links and page refreshes work. The navigation collapses into a menu on mobile.
 
-  Role            Email                       Password
-  --------------- --------------------------- -------------------------------
-  Administrator   admin@utf.edu.pk            AdminPassword123!
-  Organizer 1     organizer1@utf.edu.pk      12345678
-  Organizer 2     organizer2@utf.edu.pk      12345678
-  Judge           judge@utf.edu.pk            12345678
-  Participant     ahmed@utf.edu.pk             Ahmed@12345
+---
 
-**Important:** Confirm that each listed account has been created and can
-sign in before submitting the credentials. Do not guess passwords or
-list accounts that do not exist.
+## Technology stack
 
-## Getting Started Locally
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, React Router 6, Vite, Axios, lucide-react |
+| Backend | Node.js, Express 4 |
+| Database | MongoDB Atlas (replica set), Mongoose 8 |
+| Auth | JSON Web Tokens, bcrypt |
+| Tests | `node:test`, Supertest, mongodb-memory-server |
+| Hosting | Vercel (two projects: `client/` and `server/`) over HTTPS |
 
-### Prerequisites
+---
 
--   Node.js and npm
--   A MongoDB Atlas database or local MongoDB instance
--   Git
+## Architecture
 
-### 1. Clone the repository
+The backend follows **Model–View–Controller**:
 
-``` bash
-git clone https://github.com/duresameen18/University-Tech-Festivall.git
-cd University-Tech-Festival
+```
+HTTP request
+   │
+   ▼
+routes/        maps URL + verb → controller, applies auth/role middleware
+   │
+   ▼
+controllers/   validates input, checks permissions, runs the use-case
+   │      └──► services/   rules shared by several controllers (allocation, closing, notices)
+   ▼
+models/        Mongoose schemas = the data and its constraints
+   │
+   ▼
+views/         shape documents into JSON responses (never leak password hashes)
 ```
 
-### 2. Install backend dependencies
+The **React client** is the presentation layer. It renders those JSON views.
 
-``` bash
-cd server
-npm install
+`services/` is the only folder outside plain MVC. It holds rules that several controllers need, such as
+"settle the waiting lists after a withdrawal", so that each rule is written exactly once.
+
+### Concurrency and atomicity
+
+The specification requires that simultaneous requests follow the same rules and that invalid actions
+leave every record unchanged. Every state-changing action runs through
+[`runExclusive()`](server/src/utils/transaction.js):
+
+1. It opens a MongoDB transaction and increments `Festival.revision`.
+2. Concurrent transactions therefore conflict on that one document, so MongoDB retries them **one after another**.
+3. Any thrown error aborts the transaction, so records **and notices** are rolled back together.
+4. The new revision doubles as the entry `sequence`. This orders waiting requests strictly, even when the festival clock shows the same minute.
+
+The test suite fires parallel requests to check this: six people racing for one seat, five duplicate submissions and parallel requests that would exceed the allowance.
+
+---
+
+## Folder structure
+
+```
+.
+├── package.json                 Root scripts that drive both apps
+├── e2e/                         Playwright browser tests + the recorded demo video
+├── server/                      Express API
+│   ├── server.js                Local entry point: connect DB, listen
+│   ├── api/index.js             Vercel serverless entry point (exports the app)
+│   ├── vercel.json              Routes every request to api/index.js
+│   ├── .env.example             Every environment variable, documented
+│   ├── scripts/seed.js          Idempotent demo data (accounts from env, open events)
+│   ├── tests/                   Business-rule tests on an in-memory replica set
+│   └── src/
+│       ├── app.js               Express app: CORS, JSON, /api routes, errors
+│       ├── config/
+│       │   ├── env.js           Reads and validates environment variables
+│       │   ├── db.js            Cached Mongoose connection
+│       │   └── constants.js     Roles, statuses, limits, division ranking
+│       ├── models/              User, Festival, Event, Team, Invitation, Entry, Notification
+│       ├── views/               JSON presenters, one per resource
+│       ├── controllers/         auth, user, festival, event, entry, team, invitation, notification
+│       ├── services/
+│       │   ├── allocationService.js   Submit, withdraw, settle waiting claims
+│       │   ├── closingService.js      Apply closing times crossed by a clock advance
+│       │   └── notificationService.js Create one dated notice per recipient
+│       ├── routes/              One router per resource + index.js
+│       ├── middleware/          auth (protect / optionalAuth / allow), asyncHandler, ensureDb, errorHandler
+│       └── utils/               httpError, time (event state), transaction (runExclusive)
+│
+└── client/                      React single-page app
+    ├── vercel.json              SPA rewrite so direct links work
+    ├── .env.example
+    └── src/
+        ├── main.jsx             Bootstraps router + auth provider
+        ├── App.jsx              Route table (one URL per view, role guards)
+        ├── api/                 Axios client and one function per endpoint
+        ├── context/             AuthContext: session, festival, unread count
+        ├── hooks/               useResource (load / reload), useAction (submit + messages)
+        ├── components/          Layout, RequireRole, EventCard, StatusBadge, Field, Alert, ...
+        ├── pages/
+        │   ├── public/          Home, Events, EventDetails, Auth, NotFound
+        │   ├── participant/     Dashboard, Teams, TeamDetails, Invitations, Notifications, Profile
+        │   ├── organizer/       Dashboard, ManageEvents, EventMonitor
+        │   └── admin/           AdminDashboard, Users
+        ├── utils/format.js      Money and Pakistan-time formatting
+        └── styles/global.css    Stylesheet
 ```
 
-### 3. Configure backend environment variables
+---
 
-Create a `server/.env` file. Use your own private values:
+## Business rules and where they live
 
-``` env
-PORT=5000
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_long_random_secret
-CLIENT_URL=http://localhost:5173
-ADMIN_EMAIL=admin@utf.edu.pk
-ADMIN_PASSWORD=your_admin_password
+| Rule (P11) | Implementation |
+|---|---|
+| Max **4 confirmed entries** per participant, including closed events; team confirmations count for every member | `ENTRY_ALLOWANCE`, `confirmedCounts()` in `allocationService.js` |
+| Free place + someone at the limit → **declined**; full event → may **wait** even at the limit; waiting uses no allowance | `submitEntry()` |
+| No duplicate active entry; nobody in two active entries for one event | `submitEntry()` duplicate check inside `runExclusive` |
+| Queue order: division **C → A → B**, then earliest request (same minute included); a blocked entry keeps its place | `byQueuePriority`, `settleWaitingClaims()` |
+| After a confirmed withdrawal, settle every open event; earliest closing first, ties by event code **as text**; never displace confirmations | `settleWaitingClaims()` |
+| Promotion keeps the original entry ID and submission time | `settleWaitingClaims()` only changes status and `confirmedAt` |
+| Withdrawal by entrant, recorded captain or event owner (owner must give a reason), before closing; repeats have no effect; only confirmed entries release a place | `withdrawEntry()` |
+| Teams: one per person per competition, max 4 including captain; only the captain invites, revokes and enters (with 2–4 members) | `teamController.js` |
+| No second outstanding invitation for the same person; invitations reserve no place; only the recipient accepts or declines | `teamController.inviteMember`, `invitationController.js` |
+| Joining or forming a team expires the person's other pending invitations for that competition | `Invitation.expirePendingFor()` |
+| Confirmation or waiting **locks** roster and captaincy and expires outstanding invitations; withdrawal unlocks | `lockTeam()` in `submitEntry`, `withdrawEntry()` |
+| Leave or transfer only while unlocked and registration is open; the captain must transfer before leaving | `teamController.leaveTeam` / `transferCaptaincy` |
+| At closing: waiting entries and invitations expire, waiting teams unlock, confirmations stand; **every** crossed closing applies | `closingService.processClosings()` |
+| One dated notice per recipient per change; none for rejected or repeated actions; read state persists | `notificationService.notify()` inside the same transaction |
+| Organizers inspect only their own events | `eventController.monitorEvent` (owner or admin) |
+| The festival clock governs all activity | Every timestamp uses `festival.clock`; the clock moves only via **Advance clock** |
+
+---
+
+## API reference
+
+All routes are prefixed with `/api`. Auth uses `Authorization: Bearer <token>`.
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/health` | public | Health check |
+| POST | `/auth/register` · `/auth/login` | public | Participant sign-up, sign-in |
+| GET | `/auth/me` | signed in | Current user |
+| GET | `/festival` | public | Festival settings and clock |
+| PUT | `/festival` | admin | Configure title / first date (initial clock on creation) |
+| PATCH | `/festival/clock` | admin | Advance clock; returns events closed |
+| GET | `/events` · `/events/:code` | public | Events with vacancies, queue size, `myStatus` |
+| POST · PUT | `/events` · `/events/:code` | organizer / owner | Create / edit event |
+| PATCH | `/events/:code/publish` | owner | Publish or unpublish before opening |
+| GET | `/events/:code/monitor` | owner, admin | Claims, rosters, blocking members |
+| GET | `/entries/mine` | participant | History + allowance |
+| POST | `/entries` | participant | Workshop request `{ eventCode }` |
+| POST | `/entries/:id/withdraw` | entrant, captain, owner | Withdraw `{ reason }` |
+| GET · POST | `/teams/mine` · `/teams` | participant | My teams / form team `{ eventCode, name }` |
+| GET | `/teams/:id` | member | Team details |
+| POST | `/teams/:id/invitations` | captain | Invite `{ email }` |
+| POST | `/teams/:id/entry` | captain | Enter the team |
+| POST | `/teams/:id/transfer` · `/teams/:id/leave` | captain · member | Transfer captaincy `{ memberId }` / leave |
+| GET | `/invitations/mine` | participant | Received and sent |
+| POST | `/invitations/:id/accept` · `decline` · `revoke` | recipient · recipient · captain | Respond / revoke |
+| GET | `/notifications` · `/notifications/unread-count` | signed in | Notices |
+| PATCH | `/notifications/:id/read` · `/notifications/read-all` | signed in | Mark read |
+| GET · POST | `/users` · `/users/counts` | admin | Search / create organizer or judge, role totals |
+| PUT | `/users/profile` | participant | Edit name and university |
+
+Errors always return `{ "message": "..." }` with a 4xx/5xx status.
+
+---
+
+## Getting started
+
+**Prerequisites:** Node.js 20+, and a MongoDB **replica set**. A free MongoDB Atlas cluster works;
+a standalone local `mongod` does not, because transactions need a replica set.
+
+```bash
+# 1. Install both apps
+npm run install:all
+
+# 2. Configure the API
+cp server/.env.example server/.env     # then fill in real values
+
+# 3. Configure the client
+cp client/.env.example client/.env     # VITE_API_URL=http://localhost:5000/api
+
+# 4. Create demo accounts and two open events (safe to re-run)
+npm run seed
+
+# 5. Run (two terminals)
+npm run dev:server                     # http://localhost:5000
+npm run dev:client                     # http://localhost:5173
 ```
 
-Do not commit `.env` or share its secret values publicly.
+### Environment variables (`server/.env`)
 
-### 4. Start the backend
+| Variable | Purpose |
+|---|---|
+| `MONGODB_URI` | MongoDB Atlas connection string |
+| `JWT_SECRET` | Long random string used to sign sessions |
+| `CLIENT_URL` | Allowed browser origin(s), comma-separated |
+| `PORT` | Local port (default 5000) |
+| `ADMIN_*`, `ORGANIZER1_*`, `ORGANIZER2_*`, `PARTICIPANT_*` | Emails and passwords for the seeded accounts |
+| `FESTIVAL_FIRST_DATE` | First festival day used by the seed (the clock is set to day 1, 10:00 PKT) |
+| `DEMO_LOGIN` | `true` shows a **quick sign-in** dropdown on the Sign In page for the seeded accounts. Only emails reach the browser, never passwords. Turn it off after grading. |
 
-From the `server` directory:
+`client/.env` holds only `VITE_API_URL`. Anything with the `VITE_` prefix is public, so never put secrets there.
 
-``` bash
-npm run dev
+The seed leaves **WS101** (workshop) and **CP201** (competition) open for registration.
+
+---
+
+## Testing
+
+```bash
+npm test                 # API: 44 tests on an in-memory MongoDB replica set
+cd e2e && npm install && npx playwright install chromium
+npm test                 # Browser: 9 end-to-end tests (real API + real client + Atlas)
+npm run demo             # Records the full walkthrough and saves TechFest-P11-Demo.mp4 to the Desktop
 ```
 
-The backend runs locally at `http://localhost:5000`.
+**API tests** (`server/tests/`) go through the real HTTP API:
+- `rules.test.js` covers the P11 rules: allowance, the decline at the limit, the waiting list, the C → A → B queue order,
+  FIFO within the same minute, blocked claims keeping their place, cross-event settlement (including `W10` < `W9` as text),
+  withdrawals, multi-closing clock advances, parallel requests and rollback.
+- `api.test.js` covers every endpoint's validation, permissions and edge cases.
 
-### 5. Install frontend dependencies
+**Browser tests** (`e2e/`) run against a dedicated `<db>_e2e` database on the same Atlas cluster.
+It is emptied and re-seeded before each run, and real data is never touched.
+- `access.spec.js`: role access, quick sign-in, direct links and refresh, not-found page, catalog search and filters
+- `mobile.spec.js`: mobile menu and layout
+- `demo.spec.js`: the complete P11 journey across admin, both organizers and three participants, asserted at every step and recorded as a video
 
-Open a second terminal at the project root:
+The first API test run downloads a MongoDB binary (about 600 MB) into `server/node_modules/.cache`.
 
-``` bash
-cd client
-npm install
-```
+---
 
-### 6. Configure the frontend API URL
+## Deployment
 
-Create `client/.env` with:
+Both apps deploy to Vercel as **separate projects** from the same repository:
 
-``` env
-VITE_API_URL=http://localhost:5000/api
-```
+| Project | Root directory | Settings |
+|---|---|---|
+| API | `server` | Env vars: `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL` (the frontend URL), optional `DEMO_LOGIN` + seed account emails |
+| Frontend | `client` | Framework: Vite · Env var: `VITE_API_URL=https://<api-domain>/api` |
 
-`VITE_` variables are included in the browser bundle. Only put
-non-secret values such as the public API URL in them. Never put database
-credentials or JWT secrets in frontend variables.
+1. In MongoDB Atlas, allow access from Vercel (Network Access → `0.0.0.0/0`, or Vercel's IP ranges).
+2. Run `npm run seed` locally with `MONGODB_URI` pointing at the production database.
+3. Push to `main`; Vercel redeploys both projects. Make sure the deployed commit matches `main`.
+4. Submit the live URL, repository URL, commit ID (`git rev-parse HEAD`) and the account credentials **privately**.
 
-### 7. Start the frontend
+---
 
-From the `client` directory:
+## Security
 
-``` bash
-npm run dev
-```
+- Passwords are hashed with bcrypt. Password hashes are never returned by the API.
+- Every protected route checks the session **and** the role on the server. The client-side guards are only for convenience.
+- All `.env` files are git-ignored. The seed reads every credential from the environment, so **no credentials are in the repository**.
+- User search input is escaped before it is used in a regular expression.
 
-Open the local URL printed by Vite, usually `http://localhost:5173`.
+---
 
-## API Health Check
-
-When the backend is running, visit:
-
-``` text
-http://localhost:5000/api/health
-```
-
-A successful response is:
-
-``` json
-{
-  "ok": true,
-  "message": "Festival API is running"
-}
-```
-
-## Environment Variable Security
-
--   Keep `server/.env` private and excluded from Git.
--   Never commit MongoDB connection strings, database passwords, JWT
-    secrets, or other private keys.
--   Set production environment variables in the backend hosting
-    project's environment-variable settings.
--   The frontend `VITE_API_URL` is public by design and should contain
-    only the API base URL.
-
-## Developer
-
-**Dur e Sameen**\
-BS Software Engineering\
-COMSATS University Islamabad, Abbottabad Campus
-
+**Developer:** Dur e Sameen · BS Software Engineering · COMSATS University Islamabad, Abbottabad Campus

@@ -1,10 +1,15 @@
 import { Router } from "express";
-import { protect, allow } from "../middleware/auth.js";
-import { listEvents,getEvent,createEvent,updateEvent,setPublished } from "../controllers/eventController.js";
-const router=Router();
-router.get("/",(req,res,next)=>{ const h=req.headers.authorization; if(!h) return listEvents(req,res).catch(next); return protect(req,res,()=>listEvents(req,res).catch(next)); });
-router.get("/:code",(req,res,next)=>{ const h=req.headers.authorization; if(!h) return getEvent(req,res).catch(next); return protect(req,res,()=>getEvent(req,res).catch(next)); });
-router.post("/",protect,allow("Organizer","Admin"),createEvent);
-router.put("/:code",protect,allow("Organizer","Admin"),updateEvent);
-router.patch("/:code/publish",protect,allow("Organizer","Admin"),setPublished);
+import { createEvent, getEvent, listEvents, monitorEvent, setPublished, updateEvent } from "../controllers/eventController.js";
+import { allow, optionalAuth, protect } from "../middleware/auth.js";
+import { ROLES } from "../config/constants.js";
+
+const router = Router();
+const managers = allow(ROLES.ORGANIZER, ROLES.ADMIN);
+
+router.get("/", optionalAuth, listEvents);
+router.get("/:code", optionalAuth, getEvent);
+router.get("/:code/monitor", protect, managers, monitorEvent);
+router.post("/", protect, allow(ROLES.ORGANIZER), createEvent);
+router.put("/:code", protect, managers, updateEvent);
+router.patch("/:code/publish", protect, managers, setPublished);
 export default router;

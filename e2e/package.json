@@ -1,0 +1,16 @@
+{
+  "name": "festival-e2e",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser end-to-end tests and the recorded demo video.",
+  "scripts": {
+    "test": "playwright test",
+    "demo": "playwright test demo.spec.js && node scripts/export-video.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "dotenv": "^16.4.5",
+    "ffmpeg-static": "^5.2.0"
+  }
+}

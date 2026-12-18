@@ -1,8 +1,10 @@
 import { Router } from "express";
-import { protect, allow } from "../middleware/auth.js";
-import { getFestival,configureFestival,advanceClock } from "../controllers/festivalController.js";
-const router=Router();
-router.get("/",getFestival);
-router.put("/",protect,allow("Admin"),configureFestival);
-router.patch("/clock",protect,allow("Admin"),advanceClock);
+import { advanceClock, configureFestival, getFestival } from "../controllers/festivalController.js";
+import { allow, protect } from "../middleware/auth.js";
+import { ROLES } from "../config/constants.js";
+
+const router = Router();
+router.get("/", getFestival);
+router.put("/", protect, allow(ROLES.ADMIN), configureFestival);
+router.patch("/clock", protect, allow(ROLES.ADMIN), advanceClock);
 export default router;

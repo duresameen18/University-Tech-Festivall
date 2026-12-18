@@ -1,11 +1,8 @@
-export const TZ = "Asia/Karachi";
-export function dateKey(value) {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) throw new Error("Invalid date/time.");
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit"
-  }).format(d);
-}
+import { EVENT_RULES, TIMEZONE_OFFSET } from "../config/constants.js";
+
+const DAY_MS = 86_400_000;
+
+/** Draft | Upcoming | Open | Closed, derived from the festival clock (never the real clock). */
 export function eventState(event, clock) {
   if (!event.published) return "Draft";
   const now = new Date(clock).getTime();
@@ -13,7 +10,16 @@ export function eventState(event, clock) {
   if (now < new Date(event.closesAt).getTime()) return "Open";
   return "Closed";
 }
+
+export const isOpen = (event, clock) => eventState(event, clock) === "Open";
+
+/** Strict inequalities: windows that only touch at a boundary do not overlap. */
 export function overlaps(aStart, aEnd, bStart, bEnd) {
-  // Strict inequalities mean touching at the boundary is not overlap.
   return new Date(aStart) < new Date(bEnd) && new Date(bStart) < new Date(aEnd);
+}
+
+/** [start, end) of the three festival calendar days in Pakistan time. */
+export function festivalWindow(firstDate) {
+  const start = new Date(`${firstDate}T00:00:00${TIMEZONE_OFFSET}`);
+  return { start, end: new Date(start.getTime() + EVENT_RULES.FESTIVAL_DAYS * DAY_MS) };
 }

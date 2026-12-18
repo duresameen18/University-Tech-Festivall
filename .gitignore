@@ -1,7 +1,33 @@
+# Dependencies
 node_modules/
-client/node_modules/
-server/node_modules/
-client/dist/
-server/.env
+
+# Build output
+dist/
+
+# Environment files: secrets stay local or in the hosting settings
 .env
+.env.*
+!.env.example
+
+# Vercel CLI project links
+.vercel/
+
+# Test output
+e2e/test-results/
+e2e/playwright-report/
+coverage/
+
+# Local documents and media (assignment brief, recordings)
+*.pdf
+*.mp4
+*.webm
+
+# Editors and operating systems
+.vscode/
+.idea/
 .DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
