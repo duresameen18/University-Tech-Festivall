@@ -1,0 +1,10 @@
+import { Router } from "express";
+import { protect, allow } from "../middleware/auth.js";
+import { listEvents,getEvent,createEvent,updateEvent,setPublished } from "../controllers/eventController.js";
+const router=Router();
+router.get("/",(req,res,next)=>{ const h=req.headers.authorization; if(!h) return listEvents(req,res).catch(next); return protect(req,res,()=>listEvents(req,res).catch(next)); });
+router.get("/:code",(req,res,next)=>{ const h=req.headers.authorization; if(!h) return getEvent(req,res).catch(next); return protect(req,res,()=>getEvent(req,res).catch(next)); });
+router.post("/",protect,allow("Organizer","Admin"),createEvent);
+router.put("/:code",protect,allow("Organizer","Admin"),updateEvent);
+router.patch("/:code/publish",protect,allow("Organizer","Admin"),setPublished);
+export default router;
