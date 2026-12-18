@@ -1,65 +1,176 @@
-# University Technology Festival — MERN Application
+ # University Technology Festival
 
-A starter implementation for CSC336 Task 1 (P11). Built with React + Vite, Express, MongoDB/Mongoose and JWT authentication.
+A full-stack University Technology Festival management platform built
+with the **MERN stack**. The application supports festival
+administration, event publishing and management, participant
+registration, and role-based dashboards.
 
-## Requirements
-- Node.js 20+ and npm
-- MongoDB Atlas connection string or local MongoDB
-- VS Code
+## Live Application
 
-## 1. Install
-Open this folder in VS Code. Open a terminal in the project root:
+-   **Frontend:** https://university-tech-festivall-aiwm.vercel.app/
+-   **Backend API:** https://university-tech-festivall.vercel.app/
+-   **API health check:**
+    https://university-tech-festivall.vercel.app/api/health
 
-```bash
-npm run install:all
+> The frontend and backend are deployed as separate Vercel projects. The
+> frontend is the link to share with users. The backend URL is provided
+> for API testing.
+
+## Source Code
+
+-   **GitHub repository:**
+    https://github.com/duresameen18/University-Tech-Festivall
+-   **Branch:** `main`
+
+## Features
+
+-   Role-based access for administrators, organizers, judges, and
+    participants.
+-   User registration and sign-in.
+-   Festival configuration, including festival title, first date, and
+    festival clock.
+-   Event creation, publishing, and management.
+-   Event browsing and event details.
+-   Participant event registration and dashboard.
+-   User and account management.
+-   Festival event states: Upcoming, Open, and Closed.
+
+## Technology Stack
+
+  Layer            Technologies
+  ---------------- -------------------------
+  Frontend         React, Vite, Axios
+  Backend          Node.js, Express.js
+  Database         MongoDB Atlas, Mongoose
+  Authentication   JSON Web Tokens (JWT)
+  Deployment       Vercel
+
+## Test Accounts
+
+Use these accounts to test the application. Replace each password
+placeholder with the **actual password** for the corresponding account
+before sharing this README with your instructor.
+
+  Role            Email                       Password
+  --------------- --------------------------- -------------------------------
+  Administrator   admin@utf.edu.pk            AdminPassword123!
+  Organizer 1     organizer1@utf.edu.pk      12345678
+  Organizer 2     organizer2@utf.edu.pk      12345678
+  Judge           judge@utf.edu.pk            12345678
+  Participant     ahmed@utf.edu.pk             Ahmed@12345
+
+**Important:** Confirm that each listed account has been created and can
+sign in before submitting the credentials. Do not guess passwords or
+list accounts that do not exist.
+
+## Getting Started Locally
+
+### Prerequisites
+
+-   Node.js and npm
+-   A MongoDB Atlas database or local MongoDB instance
+-   Git
+
+### 1. Clone the repository
+
+``` bash
+git clone https://github.com/duresameen18/University-Tech-Festivall.git
+cd University-Tech-Festival
 ```
 
-## 2. Configure backend
-Copy `server/.env.example` to `server/.env` and fill in:
-- `MONGO_URI`: MongoDB connection string
-- `JWT_SECRET`: long random secret
-- `CLIENT_URL`: `http://localhost:5173`
-- `PORT`: `5000`
+### 2. Install backend dependencies
 
-## 3. Start
-Use two terminals:
-
-Terminal 1:
-```bash
-npm run dev:server
+``` bash
+cd server
+npm install
 ```
 
-Terminal 2:
-```bash
-npm run dev:client
+### 3. Configure backend environment variables
+
+Create a `server/.env` file. Use your own private values:
+
+``` env
+PORT=5000
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=your_long_random_secret
+CLIENT_URL=http://localhost:5173
+ADMIN_EMAIL=admin@utf.edu.pk
+ADMIN_PASSWORD=your_admin_password
 ```
 
-Open http://localhost:5173
+Do not commit `.env` or share its secret values publicly.
 
-## 4. First administrator
-For security, public registration creates participants only. Create the first administrator directly in MongoDB using the seed script:
+### 4. Start the backend
 
-```bash
-npm run seed:admin
+From the `server` directory:
+
+``` bash
+npm run dev
 ```
 
-Set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `server/.env` before running it. Then sign in.
+The backend runs locally at `http://localhost:5000`.
 
-## Important implementation notes
-- All stored festival timestamps use Pakistan time (`Asia/Karachi`) and minute precision.
-- The administrator advances the stored festival clock manually; it does not run from the server's real clock.
-- Event state is calculated from the stored festival clock.
-- Workshop publication checks all published workshop windows at the same fee. It rejects a third simultaneous window, including future overlaps. Windows that touch at a closing/opening boundary do not overlap.
-- Event codes are immutable and unique; only uppercase A–Z and digits are accepted.
-- Only the owner or administrator can manage an event. After a published event opens, only title and description can be edited.
-- This project is a strong working foundation, but you must test it with your own MongoDB account, deploy it over HTTPS, and verify every rubric item before submission. Do not commit `.env`.
+### 5. Install frontend dependencies
 
-## Suggested test plan
-1. Create admin with seed script.
-2. Sign in as admin and configure festival title, first date and initial clock.
-3. Create two organizer accounts from Admin > Users.
-4. Sign out and sign in as each organizer; create events.
-5. Publish at least seven events across Workshop and Competition and Upcoming/Open/Closed states.
-6. Test same-fee workshop overlap validation with two and then three overlapping windows.
-7. Test filters, sorting, pagination, refresh, direct URL access and role restrictions.
-8. Test on a fresh browser and mobile viewport.
+Open a second terminal at the project root:
+
+``` bash
+cd client
+npm install
+```
+
+### 6. Configure the frontend API URL
+
+Create `client/.env` with:
+
+``` env
+VITE_API_URL=http://localhost:5000/api
+```
+
+`VITE_` variables are included in the browser bundle. Only put
+non-secret values such as the public API URL in them. Never put database
+credentials or JWT secrets in frontend variables.
+
+### 7. Start the frontend
+
+From the `client` directory:
+
+``` bash
+npm run dev
+```
+
+Open the local URL printed by Vite, usually `http://localhost:5173`.
+
+## API Health Check
+
+When the backend is running, visit:
+
+``` text
+http://localhost:5000/api/health
+```
+
+A successful response is:
+
+``` json
+{
+  "ok": true,
+  "message": "Festival API is running"
+}
+```
+
+## Environment Variable Security
+
+-   Keep `server/.env` private and excluded from Git.
+-   Never commit MongoDB connection strings, database passwords, JWT
+    secrets, or other private keys.
+-   Set production environment variables in the backend hosting
+    project's environment-variable settings.
+-   The frontend `VITE_API_URL` is public by design and should contain
+    only the API base URL.
+
+## Developer
+
+**Dur e Sameen**\
+BS Software Engineering\
+COMSATS University Islamabad, Abbottabad Campus
+
