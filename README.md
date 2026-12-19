@@ -264,6 +264,24 @@ npm test                 # API: 44 tests on an in-memory MongoDB replica set
 cd e2e && npm install && npx playwright install chromium
 npm test                 # Browser: 9 end-to-end tests (real API + real client + Atlas)
 npm run demo             # Records the full walkthrough and saves TechFest-P11-Demo.mp4 to the Desktop
+
+
+testing demo credentials 
+
+ADMIN_EMAIL=admin@techfest.pk
+ADMIN_PASSWORD=iJfvKz1EEk2F#7a
+
+ORGANIZER1_EMAIL=organizer1@techfest.pk
+ORGANIZER1_PASSWORD=W27-u13YvZMo#7a
+
+ORGANIZER2_EMAIL=organizer2@techfest.pk
+ORGANIZER2_PASSWORD=0PqXPEEA74o7#7a
+
+PARTICIPANT_EMAIL=participant@techfest.pk
+PARTICIPANT_PASSWORD=AVvuPTLXqVtc#7a
+
+FESTIVAL_FIRST_DATE=2027-03-01
+ 
 ```
 
 **API tests** (`server/tests/`) go through the real HTTP API:
