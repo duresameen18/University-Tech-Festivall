@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { entryApi, eventApi, teamApi } from "../../api/endpoints.js";
+import { entryApi, eventApi, task3Api, teamApi } from "../../api/endpoints.js";
 import Alert from "../../components/Alert.jsx";
 import Field from "../../components/Field.jsx";
 import Loading from "../../components/Loading.jsx";
@@ -63,6 +63,10 @@ export default function EventDetails() {
   const { user } = useAuth();
   const { data, error, loading, reload } = useResource(() => eventApi.get(code), [code]);
   const event = data?.event;
+  const rankingResource = useResource(
+    () => event?.format === "Competition" ? task3Api.ranking(code) : Promise.resolve({ ranking: null }),
+    [code, event?.format, event?.publicationVersion]
+  );
   usePageTitle(event ? `${event.code} · ${event.title}` : "Event");
   const canManage = user && (user.role === "Admin" || user.id === event?.organizer?.id);
 
@@ -89,6 +93,29 @@ export default function EventDetails() {
                 ["Organizer", event.organizer?.name || "—"],
               ].map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}
             </div>
+
+            {rankingResource.data?.ranking && (
+              <div className="panel" style={{ marginTop: 18 }}>
+                <h2>Published ranking · version {rankingResource.data.ranking.version}</h2>
+                <div className="table-wrap">
+                  <table>
+                    <thead><tr><th>Rank</th><th>Team</th><th>Design</th><th>Execution</th><th>Impact</th><th>Total</th></tr></thead>
+                    <tbody>
+                      {rankingResource.data.ranking.rankings.map((row) => (
+                        <tr key={String(row.entry)}>
+                          <td>{row.rank || "—"}</td>
+                          <td>{row.teamName || "Excluded team"}</td>
+                          <td>{row.qualified ? (row.designDisplay || Number(row.design).toFixed(2)) : "—"}</td>
+                          <td>{row.qualified ? (row.executionDisplay || Number(row.execution).toFixed(2)) : "—"}</td>
+                          <td>{row.qualified ? (row.impactDisplay || Number(row.impact).toFixed(2)) : "—"}</td>
+                          <td>{row.qualified ? (row.totalDisplay || Number(row.total).toFixed(2)) : row.reason || "Excluded"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
             {user?.role === "Participant" && event.state === "Open" && (
               event.format === "Workshop" ? <WorkshopActions event={event} onChange={reload} /> : <CompetitionActions event={event} />

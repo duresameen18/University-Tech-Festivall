@@ -43,6 +43,12 @@ export const NOTICE = Object.freeze({
   ENTRY_PROMOTED: "Promoted from waiting list",
   ENTRY_WITHDRAWN: "Entry withdrawn",
   WAITING_EXPIRED: "Waiting list expired",
+  SESSION_ASSIGNED: "Session assigned",
+  EVENT_CANCELED: "Event canceled",
+  RANKING_PUBLISHED: "Results published",
+  RANKING_CHANGED: "Ranking changed",
+  APPEAL_ACCEPTED: "Appeal accepted",
+  APPEAL_REJECTED: "Appeal rejected",
 });
 
 export const EVENT_RULES = Object.freeze({

@@ -4,7 +4,7 @@ import { ROLES } from "../src/config/constants.js";
 import { notify } from "../src/services/notificationService.js";
 import { runExclusive } from "../src/utils/transaction.js";
 import {
-  at, createEvent, createFestival, createUser, Entry, Invitation, Notification, resetDb, startDb, stopDb, Team,
+  at, createEvent, createFestival, createUser, Entry, Invitation, Notification, resetDb, startDb, stopDb, Team, Venue, Payment,
 } from "./helpers.js";
 
 before(startDb);
@@ -291,5 +291,47 @@ describe("notices", () => {
     list = (await p.api("get", "/api/notifications")).body;
     assert.equal(list.unreadCount, 0);
     assert.equal(list.notifications[0].read, true);
+  });
+});
+
+describe("Task 3 scheduling and payments", () => {
+  test("venue allocation and exact simulated payment are enforced", async () => {
+    const admin = await createUser({ name: "Admin Task 3", role: ROLES.ADMIN });
+    const participant = await createUser({ name: "Paid Participant" });
+    await createEvent({ code: "T3WS", organizer: organizer.user, capacity: 2, fee: 1001 });
+
+    const venueResult = await admin.api("post", "/api/venues", { code: "HALL1", name: "Hall One", seats: 100 });
+    assert.equal(venueResult.status, 200);
+    const venue = await Venue.findOne({ code: "HALL1" });
+
+    const allocation = await organizer.api("patch", "/api/events/T3WS/allocate", {
+      venueId: String(venue._id),
+      sessionDay: 1,
+      sessionStart: at(0, "10:00").toISOString(),
+      sessionEnd: at(0, "11:00").toISOString(),
+      expectedVersion: 0,
+    });
+    assert.equal(allocation.status, 200, allocation.body.message);
+
+    const entryResult = await enterWorkshop(participant, "T3WS");
+    assert.equal(entryResult.status, 201);
+    const entry = entryResult.body.entry;
+    assert.equal(entry.charge, 801, "confirmation in the discounted half rounds to the nearest rupee");
+
+    const wrong = await participant.api("post", `/api/entries/${entry.id}/payments`, { reference: "PAY-T3-1", amount: 800 });
+    assert.equal(wrong.status, 400);
+    const pending = await participant.api("post", `/api/entries/${entry.id}/payments`, { reference: " PAY-T3-1 ", amount: 801 });
+    assert.equal(pending.status, 200);
+    const paymentId = pending.body.payment._id;
+    assert.equal((await Payment.findById(paymentId)).referenceNormalized, "PAY-T3-1");
+
+    const duplicate = await participant.api("post", `/api/entries/${entry.id}/payments`, { reference: "PAY-T3-2", amount: 801 });
+    assert.equal(duplicate.status, 409);
+    const verified = await admin.api("patch", `/api/payments/${paymentId}/review`, { decision: "verify" });
+    assert.equal(verified.status, 200);
+    assert.equal((await Entry.findById(entry.id)).balance, 0);
+
+    const second = await participant.api("post", `/api/entries/${entry.id}/payments`, { reference: "PAY-T3-3", amount: 0 });
+    assert.equal(second.status, 409);
   });
 });

@@ -13,6 +13,19 @@ import {
 import { badRequest, conflict, forbidden } from "../utils/httpError.js";
 import { isOpen } from "../utils/time.js";
 import { notify } from "./notificationService.js";
+import Payment from "../models/Payment.js";
+
+export function roundHalfUp(value) {
+  return Math.floor(Number(value) + 0.5);
+}
+
+export function invoiceAmount(event, confirmedAt) {
+  const fee = Number(event.fee || 0);
+  const midpoint = new Date(event.opensAt).getTime() + (new Date(event.closesAt).getTime() - new Date(event.opensAt).getTime()) / 2;
+  const discounted = new Date(confirmedAt).getTime() < midpoint;
+  const charge = roundHalfUp(discounted ? fee * 0.8 : fee);
+  return { originalFee: fee, discountPercent: discounted ? 20 : 0, charge };
+}
 
 /*
  * Place allocation rules: entering, withdrawing and promoting waiting claims.
@@ -79,6 +92,7 @@ export async function submitEntry({ event, team = null, captain, members, now, s
   }
 
   const status = hasVacancy ? ENTRY_STATUS.CONFIRMED : ENTRY_STATUS.WAITING;
+  const invoice = hasVacancy ? invoiceAmount(event, now) : { originalFee: event.fee, discountPercent: 0, charge: 0 };
   const [entry] = await Entry.create([
     {
       sequence,
@@ -93,6 +107,9 @@ export async function submitEntry({ event, team = null, captain, members, now, s
       status,
       submittedAt: now,
       confirmedAt: hasVacancy ? now : null,
+      ...invoice,
+      balance: hasVacancy ? invoice.charge : 0,
+      invoiceStatus: hasVacancy && invoice.charge === 0 ? "Settled" : "Unpaid",
     },
   ]);
 
@@ -127,6 +144,19 @@ export async function withdrawEntry({ entry, actor, reason, now }) {
   entry.withdrawnBy = actor._id;
   entry.withdrawalReason = cleanReason || null;
   await entry.save();
+
+  if (entry.status === ENTRY_STATUS.WITHDRAWN) {
+    await Payment.updateMany(
+      { entry: entry._id, status: "Pending" },
+      { status: "Rejected", decidedAt: now, decidedBy: actor._id, reason: "Voided after withdrawal" }
+    );
+    const multiplier = isOwner ? 1 : 0.9;
+    entry.refundEntitlement = roundHalfUp((entry.verifiedAmount || 0) * multiplier);
+    entry.refundStillDue = Math.max(0, entry.refundEntitlement - (entry.refundedAmount || 0));
+    entry.balance = 0;
+    if (entry.refundEntitlement === 0) entry.invoiceStatus = "Refunded";
+    await entry.save();
+  }
 
   if (entry.team) await Team.updateOne({ _id: entry.team }, { locked: false });
   await notify(memberIds(entry), {
@@ -166,6 +196,12 @@ export async function settleWaitingClaims(now) {
 
       claim.status = ENTRY_STATUS.CONFIRMED;
       claim.confirmedAt = now;
+      const invoice = invoiceAmount(event, now);
+      claim.originalFee = invoice.originalFee;
+      claim.discountPercent = invoice.discountPercent;
+      claim.charge = invoice.charge;
+      claim.balance = invoice.charge;
+      claim.invoiceStatus = invoice.charge === 0 ? "Settled" : "Unpaid";
       await claim.save();
       await notify(memberIds(claim), { action: NOTICE.ENTRY_PROMOTED, event, entry: claim, at: now });
       promoted = true;

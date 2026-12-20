@@ -7,6 +7,7 @@ import invitationRoutes from "./invitationRoutes.js";
 import notificationRoutes from "./notificationRoutes.js";
 import teamRoutes from "./teamRoutes.js";
 import userRoutes from "./userRoutes.js";
+import advancedRoutes from "./advancedRoutes.js";
 
 /** Mounts every resource router under /api. */
 const router = Router();
@@ -19,4 +20,5 @@ router.use("/entries", entryRoutes);
 router.use("/teams", teamRoutes);
 router.use("/invitations", invitationRoutes);
 router.use("/notifications", notificationRoutes);
+router.use("/", advancedRoutes);
 export default router;

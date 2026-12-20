@@ -10,7 +10,7 @@ const NAV = {
   Participant: [["Events", "/events"], ["Dashboard", "/participant"], ["Teams", "/teams"], ["Invitations", "/invitations"], ["Profile", "/profile"]],
   Organizer: [["Events", "/events"], ["Dashboard", "/organizer"], ["Manage Events", "/manage-events"]],
   Admin: [["Events", "/events"], ["Admin", "/admin"], ["Users", "/users"], ["All Events", "/manage-events"]],
-  Judge: [["Events", "/events"], ["Profile", "/profile"]],
+  Judge: [["Events", "/events"], ["Judging", "/judge"], ["Profile", "/profile"]],
 };
 
 export default function Layout({ children }) {

@@ -17,6 +17,7 @@ import EventDetails from "./pages/public/EventDetails.jsx";
 import Events from "./pages/public/Events.jsx";
 import Home from "./pages/public/Home.jsx";
 import NotFound from "./pages/public/NotFound.jsx";
+import JudgeDashboard from "./pages/judge/JudgeDashboard.jsx";
 
 const guard = (roles, page) => <RequireRole roles={roles}>{page}</RequireRole>;
 const PARTICIPANT = ["Participant"];
@@ -41,6 +42,7 @@ export default function App() {
         <Route path="/invitations" element={guard(PARTICIPANT, <Invitations />)} />
         <Route path="/notifications" element={guard(PARTICIPANT, <Notifications />)} />
         <Route path="/profile" element={guard(["Participant", "Judge"], <Profile />)} />
+        <Route path="/judge" element={guard(["Judge"], <JudgeDashboard />)} />
 
         {/* Organizer */}
         <Route path="/organizer" element={guard(["Organizer"], <OrganizerDashboard />)} />

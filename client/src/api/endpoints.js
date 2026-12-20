@@ -62,3 +62,32 @@ export const userApi = {
   counts: () => data(client.get("/users/counts")),
   updateProfile: (body) => data(client.put("/users/profile", body)),
 };
+
+export const task3Api = {
+  venues: {
+    list: () => data(client.get("/venues")),
+    create: (body) => data(client.post("/venues", body)),
+    update: (code, body) => data(client.put(`/venues/${code}`, body)),
+  },
+  allocate: (code, body) => data(client.patch(`/events/${code}/allocate`, body)),
+  assignJudges: (code, judgeIds) => data(client.patch(`/events/${code}/judges`, { judgeIds })),
+  cancel: (code) => data(client.post(`/events/${code}/cancel`)),
+  attendance: {
+    open: (code) => data(client.post(`/events/${code}/attendance/open`)),
+    setMember: (code, body) => data(client.post(`/events/${code}/attendance/member`, body)),
+    finalize: (code) => data(client.post(`/events/${code}/attendance/finalize`)),
+  },
+  submitPayment: (entryId, body) => data(client.post(`/entries/${entryId}/payments`, body)),
+  reviewPayment: (paymentId, body) => data(client.patch(`/payments/${paymentId}/review`, body)),
+  settleRefund: (entryId, body) => data(client.post(`/entries/${entryId}/refunds`, body)),
+  entryHistory: (entryId) => data(client.get(`/entries/${entryId}/history`)),
+  paymentHistory: (reference) => data(client.get(`/payments/${encodeURIComponent(reference)}/history`)),
+  financialReport: (params) => data(client.get("/reports/financial", { params })),
+  judgeAssignments: () => data(client.get("/judges/assignments")),
+  saveEvaluation: (code, entryId, body) => data(client.post(`/events/${code}/entries/${entryId}/evaluations`, body)),
+  publishRanking: (code) => data(client.post(`/events/${code}/publish-ranking`)),
+  ranking: (code, version) => data(client.get(`/events/${code}/ranking`, { params: version ? { version } : {} })),
+  appeal: (code, entryId, body) => data(client.post(`/events/${code}/entries/${entryId}/appeals`, body)),
+  ruleAppeal: (appealId, body) => data(client.patch(`/appeals/${appealId}/rule`, body)),
+  audit: (code) => data(client.get(code ? `/audit/${code}` : "/audit")),
+};

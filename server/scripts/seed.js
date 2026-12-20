@@ -42,6 +42,13 @@ const admin = await ensureUser({ name: "Festival Administrator", emailKey: "ADMI
 const organizer1 = await ensureUser({ name: "Organizer One", emailKey: "ORGANIZER1_EMAIL", passwordKey: "ORGANIZER1_PASSWORD", role: ROLES.ORGANIZER });
 const organizer2 = await ensureUser({ name: "Organizer Two", emailKey: "ORGANIZER2_EMAIL", passwordKey: "ORGANIZER2_PASSWORD", role: ROLES.ORGANIZER });
 await ensureUser({ name: "Demo Participant", emailKey: "PARTICIPANT_EMAIL", passwordKey: "PARTICIPANT_PASSWORD", role: ROLES.PARTICIPANT, division: "C", university: "COMSATS University Islamabad" });
+for (let i = 1; i <= 3; i++) {
+  const emailKey = `JUDGE${i}_EMAIL`;
+  const passwordKey = `JUDGE${i}_PASSWORD`;
+  if (process.env[emailKey]?.trim()) {
+    await ensureUser({ name: `Festival Judge ${i}`, emailKey, passwordKey, role: ROLES.JUDGE });
+  }
+}
 
 const firstDate = process.env.FESTIVAL_FIRST_DATE || "2027-03-01";
 const at = (dayOffset, time) => {

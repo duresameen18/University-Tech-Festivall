@@ -19,8 +19,16 @@ import Invitation from "../src/models/Invitation.js";
 import Notification from "../src/models/Notification.js";
 import Team from "../src/models/Team.js";
 import User from "../src/models/User.js";
+import Venue from "../src/models/Venue.js";
+import Payment from "../src/models/Payment.js";
+import Refund from "../src/models/Refund.js";
+import Evaluation from "../src/models/Evaluation.js";
+import Ranking from "../src/models/Ranking.js";
+import Appeal from "../src/models/Appeal.js";
+import Audit from "../src/models/Audit.js";
+import Idempotency from "../src/models/Idempotency.js";
 
-const MODELS = [User, Festival, Event, Team, Invitation, Entry, Notification];
+const MODELS = [User, Festival, Event, Team, Invitation, Entry, Notification, Venue, Payment, Refund, Evaluation, Ranking, Appeal, Audit, Idempotency];
 let replSet;
 
 export async function startDb() {
@@ -65,4 +73,4 @@ export function createEvent({ code, organizer, format = "Workshop", capacity = 1
 }
 
 export const guest = () => supertest(app);
-export { Entry, Event, Festival, Invitation, Notification, Team, User, mongoose };
+export { Entry, Event, Festival, Invitation, Notification, Team, User, Venue, Payment, Refund, Evaluation, Ranking, Appeal, Audit, Idempotency, mongoose };

@@ -214,6 +214,34 @@ All routes are prefixed with `/api`. Auth uses `Authorization: Bearer <token>`.
 
 Errors always return `{ "message": "..." }` with a 4xx/5xx status.
 
+### Task 3 scheduling, finance and judging operations
+
+All Task 3 operations use the routes below under `/api`. Mutations require the role shown and use the
+festival clock for Pakistan-time decisions. Allocation, payment, cancellation and publishing operations
+are serialized with MongoDB transactions.
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET · POST · PUT | `/venues` · `/venues/:code` | Admin | List or create/update a venue |
+| PATCH | `/events/:code/allocate` | Owner/Admin | Allocate or move a venue/session; send `venueId`, `sessionDay`, `sessionStart`, `sessionEnd`, optional `expectedVersion` |
+| PATCH | `/events/:code/judges` | Owner/Admin | Set exactly three judge IDs in `judgeIds` |
+| POST | `/events/:code/cancel` | Admin | Cancel a published event before attendance |
+| POST | `/events/:code/attendance/open` | Owner/Admin | Freeze venue, session and roster for attendance |
+| POST | `/events/:code/attendance/member` | Owner/Admin | Set `memberId` and `decision` (`Present` or `Absent`) |
+| POST | `/events/:code/attendance/finalize` | Owner/Admin | Finalize attendance |
+| POST | `/entries/:id/payments` | Participant | Submit an exact outstanding simulated payment with `reference` and `amount` |
+| PATCH | `/payments/:id/review` | Admin | Verify or reject a payment; rejection requires `reason` |
+| POST | `/entries/:id/refunds` | Admin | Pay one refund installment with `transactionId` and `amount` |
+| GET | `/entries/:entryId/history` · `/payments/:reference/history` | Admin | Inspect invoice, payment and refund history |
+| GET | `/reports/financial` | Admin | Joint organizer/event financial counts and totals |
+| GET | `/events/:code/ranking?version=N` | Public | Inspect a published or historical ranking |
+| POST | `/events/:code/publish-ranking` | Owner/Admin | Publish the first ranking or a later appeal ranking |
+| POST · PATCH | `/events/:code/entries/:entryId/evaluations` | Judge | Save drafts or submit/revise scores; submit a body with `submit:true` and Design/Execution/Impact |
+| POST | `/events/:code/entries/:entryId/appeals` | Captain | File a criterion appeal with `criterion` and `grounds` |
+| PATCH | `/appeals/:id/rule` | Admin | Accept with `certifiedScore` or reject with `reason` |
+| GET | `/judges/assignments` | Judge | List assigned competitions |
+| GET | `/audit/:code` · `/audit` | Admin | Trace allocation, payment, cancellation and ruling actions |
+
 ---
 
 ## Getting started

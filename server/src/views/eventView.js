@@ -17,7 +17,18 @@ export function eventView(event, clock, { stats, myStatus } = {}) {
     closesAt: event.closesAt,
     published: event.published,
     organizer: event.organizer?.name ? { id: String(event.organizer._id), name: event.organizer.name } : { id: String(event.organizer) },
-    state: eventState(event, clock),
+    state: event.status === "Canceled" ? "Canceled" : eventState(event, clock),
+    status: event.status || "Active",
+    venueId: event.venue ? String(event.venue._id || event.venue) : null,
+    sessionDay: event.sessionDay,
+    sessionStart: event.sessionStart,
+    sessionEnd: event.sessionEnd,
+    sessionVersion: event.sessionVersion || 0,
+    judges: (event.judgeAssignments || []).map((j) => String(j._id || j)),
+    judgeAssignmentsFixed: event.judgeAssignmentsFixed || false,
+    attendanceOpen: event.attendanceOpen || false,
+    attendanceFinal: event.attendanceFinal || false,
+    publicationVersion: event.currentPublication || 0,
   };
   if (stats) {
     view.occupancy = stats.occupancy;

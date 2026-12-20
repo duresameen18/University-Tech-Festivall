@@ -99,7 +99,7 @@ async function findManageableEvent(code, user) {
 /** GET /api/events?mine=true — published events (or the organizer's own, drafts included). */
 export const listEvents = asyncHandler(async (req, res) => {
   const festival = await currentFestival();
-  let filter = req.user?.role === ROLES.ADMIN ? {} : { published: true };
+  let filter = req.user?.role === ROLES.ADMIN ? {} : { $or: [{ published: true }, { status: "Canceled" }] };
   if (req.query.mine === "true") {
     if (![ROLES.ORGANIZER, ROLES.ADMIN].includes(req.user?.role)) throw forbidden("Organizer access required.");
     if (req.user.role === ROLES.ORGANIZER) filter = { organizer: req.user._id };
@@ -112,7 +112,7 @@ export const listEvents = asyncHandler(async (req, res) => {
 export const getEvent = asyncHandler(async (req, res) => {
   const festival = await currentFestival();
   const event = await Event.findOne({ code: req.params.code.toUpperCase() }).populate("organizer", "name");
-  if (!event || (!event.published && !canManage(event, req.user))) throw notFound("Event not found.");
+  if (!event || (!event.published && event.status !== "Canceled" && !canManage(event, req.user))) throw notFound("Event not found.");
   const [view] = await presentMany([event], festival.clock, req.user);
   res.json({ event: view, clock: festival.clock });
 });
@@ -131,6 +131,7 @@ export const createEvent = asyncHandler(async (req, res) => {
 export const updateEvent = asyncHandler(async (req, res) => {
   const view = await runExclusive(async ({ festival }) => {
     const event = await findManageableEvent(req.params.code, req.user);
+    if (event.status === "Canceled") throw badRequest("A canceled event cannot be reopened or edited.");
     const state = eventState(event, festival.clock);
 
     if (state === "Open" || state === "Closed") {
@@ -154,6 +155,7 @@ export const setPublished = asyncHandler(async (req, res) => {
   const publish = Boolean(req.body.published);
   const view = await runExclusive(async ({ festival }) => {
     const event = await findManageableEvent(req.params.code, req.user);
+    if (event.status === "Canceled") throw badRequest("A canceled event cannot be reopened or republished.");
     if (festival.clock >= event.opensAt) throw badRequest("Publishing or unpublishing is allowed only before registration opens.");
     if (publish) await assertWorkshopFeeLimit(event);
     event.published = publish;

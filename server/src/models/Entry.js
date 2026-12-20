@@ -33,6 +33,18 @@ const entrySchema = new mongoose.Schema(
     endedAt: { type: Date, default: null }, // withdrawal or expiry time
     withdrawnBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     withdrawalReason: { type: String, default: null },
+    originalFee: { type: Number, default: 0 },
+    discountPercent: { type: Number, default: 0 },
+    charge: { type: Number, default: 0 },
+    verifiedAmount: { type: Number, default: 0 },
+    balance: { type: Number, default: 0 },
+    refundEntitlement: { type: Number, default: 0 },
+    refundedAmount: { type: Number, default: 0 },
+    refundStillDue: { type: Number, default: 0 },
+    attendance: { type: Map, of: String, default: {} },
+    cancellationId: { type: String, default: null },
+    cancellationEntitlementSet: { type: Boolean, default: false },
+    invoiceStatus: { type: String, enum: ["Unpaid", "Settled", "Refunded"], default: "Unpaid" },
   },
   { timestamps: true }
 );
