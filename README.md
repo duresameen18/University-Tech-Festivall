@@ -281,6 +281,15 @@ PARTICIPANT_EMAIL=participant@techfest.pk
 PARTICIPANT_PASSWORD=AVvuPTLXqVtc#7a
 
 FESTIVAL_FIRST_DATE=2027-03-01
+
+# Dedicated judge assessment accounts
+JUDGE1_EMAIL=judge1@techfest.pk
+JUDGE1_PASSWORD=Judge1-Demo-2026!
+JUDGE2_EMAIL=judge2@techfest.pk
+JUDGE2_PASSWORD=Judge2-Demo-2026!
+JUDGE3_EMAIL=judge3@techfest.pk
+JUDGE3_PASSWORD=Judge3-Demo-2026!
+
  
 ```
 
